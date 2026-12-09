@@ -114,6 +114,7 @@ const ADMIN_MENU = [
       // instead for finance-type businesses. Kept reachable here since mobile's
       // "Reports" link doesn't do that same primaryDashboard-based redirect yet.
       { id: 'finance-reports', title: 'Finance Reports', route: 'FinanceReports', icon: reportsIcon, canShow: p => p.canAny(PERMISSIONS.MANAGE_BUDGETS, PERMISSIONS.MANAGE_PROJECTS, PERMISSIONS.MANAGE_SUPPLIER_BILLS, PERMISSIONS.VIEW_FINANCE_REPORTS, PERMISSIONS.VIEW_REPORTS) },
+      { id: 'company-earning-report', title: 'Company Earning Report', route: 'CompanyEarningReport', icon: reportsIcon, permission: PERMISSIONS.MANAGE_PROJECTS },
     ],
   },
 

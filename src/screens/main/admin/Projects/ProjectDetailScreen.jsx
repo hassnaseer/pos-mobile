@@ -457,12 +457,17 @@ export default function ProjectDetailScreen({ route, navigation }) {
           {project.accountCode ? <Text style={styles.metaText}>#{project.accountCode}</Text> : null}
           {(project.projectClient?.name || project.customer?.name) ? <Text style={styles.metaText}>{project.projectClient?.name ?? project.customer?.name}</Text> : null}
         </View>
-        <View style={styles.tabRow}>
-          {TABS.map(t => (
-            <TouchableOpacity key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)}>
-              <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t}</Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.tabRowContainer}>
+          <View style={styles.tabRow}>
+            {TABS.map(t => (
+              <TouchableOpacity key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)}>
+                <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity style={styles.smallBtn} onPress={() => setConnectModal(true)}>
+            <Text style={styles.smallBtnText}>+ Connect Account</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -638,9 +643,6 @@ export default function ProjectDetailScreen({ route, navigation }) {
           <View style={styles.breakdownCard}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <Text style={styles.breakdownTitle}>Connected Accounts</Text>
-              <TouchableOpacity style={styles.smallBtn} onPress={() => setConnectModal(true)}>
-                <Text style={styles.smallBtnText}>+ Connect Account</Text>
-              </TouchableOpacity>
             </View>
             {connections.length === 0 ? <Text style={styles.empty}>No account connected yet.</Text> : connections.map(c => (
               <View key={c.id} style={styles.connectionRow}>
@@ -1028,7 +1030,8 @@ const styles = StyleSheet.create({
   categoryBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: '#f3f4f6' },
   categoryBadgeText: { fontSize: 11, fontFamily: 'Outfit-SemiBold', color: '#6b7280' },
   metaText: { fontSize: 12, fontFamily: 'Outfit-Regular', color: '#6b7280' },
-  tabRow: { flexDirection: 'row', backgroundColor: '#f3f4f6', borderRadius: 8, padding: 3, alignSelf: 'flex-start' },
+  tabRowContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  tabRow: { flexDirection: 'row', backgroundColor: '#f3f4f6', borderRadius: 8, padding: 3, alignSelf: 'flex-start', flexWrap: 'wrap' },
   tab: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 6 },
   tabActive: { backgroundColor: '#fff' },
   tabText: { fontSize: 12, fontFamily: 'Outfit-Medium', color: '#6b7280' },

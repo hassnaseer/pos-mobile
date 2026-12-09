@@ -114,6 +114,7 @@ const RunPayrollModal = ({ visible, onClose }) => {
     year:  String(CURRENT_YEAR),
     employeeId: '',
     transportDeduction: '',
+    includeAttendance: true,
   });
   const set = key => val => setForm(p => ({ ...p, [key]: val }));
 
@@ -128,6 +129,7 @@ const RunPayrollModal = ({ visible, onClose }) => {
         year:       Number(form.year),
         employeeId: form.employeeId || undefined,
         transportDeduction: form.employeeId && form.transportDeduction ? Number(form.transportDeduction) : undefined,
+        includeAttendance: form.includeAttendance,
       });
       Alert.alert('Success', 'Payroll processed successfully');
       onClose();
@@ -260,6 +262,28 @@ const RunPayrollModal = ({ visible, onClose }) => {
               <Text style={styles.runDesc}>The employee's half of the company pick-and-drop transport cost for this period.</Text>
             </View>
           )}
+          <View style={styles.attendanceConfirm}>
+            <Text style={styles.attendanceConfirmTitle}>
+              Include attendance-based deductions (late / half-day / absence) in {form.employeeId ? 'this payslip' : 'these payslips'}?
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[styles.attendanceBtn, form.includeAttendance && styles.attendanceBtnActive]}
+                onPress={() => set('includeAttendance')(true)}
+              >
+                <Text style={[styles.attendanceBtnText, form.includeAttendance && styles.attendanceBtnTextActive]}>Yes, include</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.attendanceBtn, !form.includeAttendance && styles.attendanceBtnActive]}
+                onPress={() => set('includeAttendance')(false)}
+              >
+                <Text style={[styles.attendanceBtnText, !form.includeAttendance && styles.attendanceBtnTextActive]}>No, skip</Text>
+              </TouchableOpacity>
+            </View>
+            {!form.includeAttendance && (
+              <Text style={styles.blockedText}>Fines, advances, transport, and KPI figures still apply as normal — only attendance deductions are skipped.</Text>
+            )}
+          </View>
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
               <Text style={styles.cancelText}>Cancel</Text>
@@ -306,6 +330,7 @@ const PayrollScreen = () => {
   const [genPeriodStart, setGenPeriodStart] = useState('');
   const [genPeriodEnd, setGenPeriodEnd] = useState('');
   const [genTransportDeduction, setGenTransportDeduction] = useState('');
+  const [genIncludeAttendance, setGenIncludeAttendance] = useState(true);
   const [preview, setPreview] = useState(null);
   const [previewHtmlOpen, setPreviewHtmlOpen] = useState(false);
 
@@ -321,7 +346,11 @@ const PayrollScreen = () => {
       : !!genPeriodStart;
 
   const buildPayload = () => {
-    const base = { employeeId: genEmployeeId, transportDeduction: genTransportDeduction ? Number(genTransportDeduction) : undefined };
+    const base = {
+      employeeId: genEmployeeId,
+      transportDeduction: genTransportDeduction ? Number(genTransportDeduction) : undefined,
+      includeAttendance: genIncludeAttendance,
+    };
     if (genPeriodType === 'monthly') return { ...base, periodType: 'monthly', month: Number(genMonth), year: Number(genYear) };
     if (genPeriodType === 'custom') return { ...base, periodType: 'custom', periodStart: genPeriodStart, periodEnd: genPeriodEnd };
     return { ...base, periodType: genPeriodType, periodStart: genPeriodStart };
@@ -455,6 +484,15 @@ const PayrollScreen = () => {
                 keyboardType="decimal-pad"
               />
             </View>
+            <TouchableOpacity
+              style={styles.attendanceCheckRow}
+              onPress={() => setGenIncludeAttendance(v => !v)}
+            >
+              <View style={[styles.checkbox, genIncludeAttendance && styles.checkboxChecked]}>
+                {genIncludeAttendance && <Text style={styles.checkboxMark}>✓</Text>}
+              </View>
+              <Text style={styles.attendanceCheckLabel}>Include attendance (late/half-day/absence) deductions</Text>
+            </TouchableOpacity>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity
                 style={[styles.previewBtn, (!genEmployeeId || !periodReady || genIsBlocked) && { opacity: 0.5 }]}
@@ -614,8 +652,19 @@ const styles = StyleSheet.create({
   runDesc:     { fontSize: 13, fontFamily: 'Outfit-Regular', color: '#6B7280', marginBottom: 16 },
   field:       { marginBottom: 14 },
   fieldLabel:  { fontSize: 13, fontFamily: 'Outfit-Medium', color: '#374151', marginBottom: 5 },
+  attendanceCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+  checkbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: '#D0D5DD', alignItems: 'center', justifyContent: 'center' },
+  checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkboxMark: { color: '#fff', fontSize: 12, fontFamily: 'Outfit-Bold' },
+  attendanceCheckLabel: { fontSize: 12, fontFamily: 'Outfit-Regular', color: '#6B7280', flex: 1 },
   textInput:   { borderWidth: 1.5, borderColor: '#D0D5DD', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Outfit-Regular', color: '#111', marginBottom: 12 },
   blockedText: { fontSize: 12, fontFamily: 'Outfit-Medium', color: '#DC2626', marginBottom: 14 },
+  attendanceConfirm: { backgroundColor: '#F4F6F9', borderRadius: 10, padding: 12, marginBottom: 14, gap: 8 },
+  attendanceConfirmTitle: { fontSize: 13, fontFamily: 'Outfit-Medium', color: '#374151' },
+  attendanceBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#D0D5DD', backgroundColor: '#fff' },
+  attendanceBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  attendanceBtnText: { fontSize: 12, fontFamily: 'Outfit-SemiBold', color: '#6B7280' },
+  attendanceBtnTextActive: { color: '#fff' },
   selectBtn:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1.5, borderColor: '#D0D5DD', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
   selectText:  { fontSize: 14, fontFamily: 'Outfit-Regular', color: '#111' },
   chevron:     { fontSize: 12, color: '#6B7280' },

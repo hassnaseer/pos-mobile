@@ -86,10 +86,17 @@ const ProjectsScreen = () => {
   const [newClientPhone, setNewClientPhone] = useState('');
   const set = k => v => setForm(p => ({ ...p, [k]: v }));
 
-  const totalIncome = list.reduce((s, p) => s + (p.totalIncome ?? 0), 0);
-  const totalExpense = list.reduce((s, p) => s + (p.totalExpense ?? 0), 0);
-  const totalProfit = list.reduce((s, p) => s + (p.profit ?? 0), 0);
-  const totalCompanyEarning = list.reduce((s, p) => s + (p.companyEarning ?? 0), 0);
+  // KPI cards reflect all projects by default; selecting one or more via "Select" mode
+  // narrows them to just the selection — matches web's checkbox-selection behavior.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const toggleSelect = id => setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  const kpiList = selectedIds.length > 0 ? list.filter(p => selectedIds.includes(p.id)) : list;
+
+  const totalIncome = kpiList.reduce((s, p) => s + (p.totalIncome ?? 0), 0);
+  const totalExpense = kpiList.reduce((s, p) => s + (p.totalExpense ?? 0), 0);
+  const totalProfit = kpiList.reduce((s, p) => s + (p.profit ?? 0), 0);
+  const totalCompanyEarning = kpiList.reduce((s, p) => s + (p.companyEarning ?? 0), 0);
 
   const save = useMutation({
     mutationFn: data => editing
@@ -174,9 +181,19 @@ const ProjectsScreen = () => {
           <TouchableOpacity style={s.currencySelect} onPress={() => setShowCurrencyPicker(true)}>
             <Text style={s.currencySelectText}>{displayCurrency} ▾</Text>
           </TouchableOpacity>
-          <HeaderAddButton onPress={openAdd} label="Add" />
+          <TouchableOpacity style={s.selectToggleBtn} onPress={() => { setSelectMode(v => !v); setSelectedIds([]); }}>
+            <Text style={s.selectToggleBtnText}>{selectMode ? 'Cancel' : 'Select'}</Text>
+          </TouchableOpacity>
+          {!selectMode && <HeaderAddButton onPress={openAdd} label="Add" />}
         </View>
       </View>
+
+      {selectMode && selectedIds.length > 0 && (
+        <View style={s.selectionBar}>
+          <Text style={s.selectionBarText}>{selectedIds.length} selected — KPI cards below reflect only these</Text>
+          <TouchableOpacity onPress={() => setSelectedIds([])}><Text style={s.selectionClearText}>Clear</Text></TouchableOpacity>
+        </View>
+      )}
 
       <Modal visible={showCurrencyPicker} transparent animationType="fade" onRequestClose={() => setShowCurrencyPicker(false)}>
         <TouchableOpacity style={s.pickerBackdrop} activeOpacity={1} onPress={() => setShowCurrencyPicker(false)}>
@@ -214,6 +231,13 @@ const ProjectsScreen = () => {
           return (
             <View style={s.card}>
               <View style={s.cardTop}>
+                {selectMode && (
+                  <TouchableOpacity onPress={() => toggleSelect(item.id)} style={{ marginRight: 4, marginTop: 2 }}>
+                    <View style={[s.checkbox, selectedIds.includes(item.id) && s.checkboxChecked]}>
+                      {selectedIds.includes(item.id) && <Text style={s.checkmark}>✓</Text>}
+                    </View>
+                  </TouchableOpacity>
+                )}
                 <View style={s.cardLeft}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Text style={s.cardTitle}>{item.name}</Text>
@@ -444,6 +468,11 @@ const s = StyleSheet.create({
   currencyLabel: { fontSize: 12, fontFamily: 'Outfit-Regular', color: '#6b7280' },
   currencySelect: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
   currencySelectText: { fontSize: 12, fontFamily: 'Outfit-SemiBold', color: '#374151' },
+  selectToggleBtn: { backgroundColor: '#f4f6f9', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: '#e0e0e0' },
+  selectToggleBtnText: { fontSize: 12, fontFamily: 'Outfit-SemiBold', color: '#374151' },
+  selectionBar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#EBF0F5', paddingHorizontal: 16, paddingVertical: 10 },
+  selectionBarText: { flex: 1, fontSize: 12, fontFamily: 'Outfit-SemiBold', color: colors.primary },
+  selectionClearText: { fontSize: 12, fontFamily: 'Outfit-Medium', color: '#6b7280' },
   pickerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   pickerSheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: 360, padding: 8 },
   pickerOption: { paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderColor: '#f0f0f0' },

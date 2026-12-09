@@ -67,13 +67,14 @@ const useClientInvoiceSummary = enabled =>
     enabled,
   });
 
-function KpiCard({ label, value, sub, color }) {
+function KpiCard({ label, value, sub, color, onPress }) {
+  const Wrapper = onPress ? TouchableOpacity : View;
   return (
-    <View style={[styles.kpiCard, { backgroundColor: color }]}>
+    <Wrapper style={[styles.kpiCard, { backgroundColor: color }]} onPress={onPress} activeOpacity={onPress ? 0.8 : 1}>
       <Text style={styles.kpiLabel}>{label}</Text>
       <Text style={styles.kpiValue}>{value}</Text>
       {sub ? <Text style={styles.kpiSub}>{sub}</Text> : null}
-    </View>
+    </Wrapper>
   );
 }
 
@@ -209,11 +210,14 @@ export default function FinanceDashboardScreen() {
           <KpiCard label={`Net P&L (${periodLabel})`} value={fmt(Math.abs(stats.revenue?.netPL ?? 0))}
             sub={netPLPositive ? 'Profit' : 'Loss'} color={netPLPositive ? '#10B981' : '#EF4444'} />
           {canCompanyEarnings && (
-            <KpiCard label="Company Earning" value={fmt(stats.totalCompanyEarnings ?? 0)} sub="Service charge on all projects" color="#A855F7" />
+            <KpiCard label="Company Earning" value={fmt(stats.totalCompanyEarnings ?? 0)} sub="Service charge on all projects — view report"
+              color="#A855F7" onPress={() => navigation.navigate('CompanyEarningReport')} />
           )}
           {showNetAvailable && (
             <KpiCard label="Net Available" value={fmt(stats.netAvailable?.remaining ?? 0)}
-              sub={`${fmt(stats.netAvailable?.salariesPaid ?? 0)} salaries deducted`}
+              sub={stats.netAvailable?.expenseDataIncluded
+                ? `${fmt(stats.netAvailable?.salariesPaid ?? 0)} salaries + ${fmt(stats.netAvailable?.expensesPaid ?? 0)} expenses deducted`
+                : `${fmt(stats.netAvailable?.salariesPaid ?? 0)} salaries deducted`}
               color={(stats.netAvailable?.remaining ?? 0) >= 0 ? '#10B981' : '#EF4444'} />
           )}
           {showTransport && stats.transport?.included && (

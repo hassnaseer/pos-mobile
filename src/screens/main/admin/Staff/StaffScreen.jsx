@@ -9,6 +9,7 @@ import {
   useHRMSStaffProfile, useUpdateHRMSStaffProfile, flattenPages,
 } from '../../../../services/api/posApi';
 import { useAuth } from '../../../../context/AuthContext';
+import { useCurrency, CURRENCY_SYMBOLS } from '../../../../context/CurrencyContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { PERMISSIONS } from '../../../../utils/permissions';
 import InlinePicker from '../../../../components/InlinePicker/InlinePicker';
@@ -22,7 +23,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const EMPTY_FORM = {
   fullName: '', email: '', password: '',
-  phoneNumber: '', baseSalary: '',
+  phoneNumber: '', baseSalary: '', salaryCurrency: '',
   customRoleId: '', departmentId: '',
   workStartTime: '09:00', workEndTime: '18:00',
   workingDays: [],
@@ -60,6 +61,7 @@ const StaffScreen = () => {
   const isMedicalBusiness = perms.can(PERMISSIONS.ACCESS_MEDICAL);
   const ownerHasDeliveries = perms.can(PERMISSIONS.HANDLE_DELIVERIES);
   const canManageTransport = !user?.permissionCodes?.length || user.permissionCodes.includes(PERMISSIONS.MANAGE_TRANSPORT);
+  const { currency: bizCurrency } = useCurrency();
 
   const [modal, setModal]   = useState(null); // null | 'add' | 'edit'
   const [form, setForm]     = useState(EMPTY_FORM);
@@ -164,6 +166,7 @@ const StaffScreen = () => {
       password:     '',
       phoneNumber:  s.phoneNumber ?? s.phone ?? '',
       baseSalary:   s.baseSalary != null ? String(s.baseSalary) : '',
+      salaryCurrency: s.salaryCurrency ?? '',
       customRoleId: s.customRoleId ?? '',
       departmentId: s.departmentId ?? s.department?.id ?? '',
       workStartTime:s.workStartTime ?? '09:00',
@@ -190,6 +193,7 @@ const StaffScreen = () => {
       email:        form.email.trim(),
       phoneNumber:  form.phoneNumber || undefined,
       baseSalary:   form.baseSalary ? parseFloat(form.baseSalary) : undefined,
+      salaryCurrency: form.salaryCurrency || undefined,
       customRoleId: form.customRoleId || undefined,
       departmentId: form.departmentId || undefined,
       workStartTime:form.workStartTime || undefined,
@@ -258,7 +262,7 @@ const StaffScreen = () => {
             <View style={styles.rowRight}>
               <Text style={styles.roleBadge}>{item.customRoleName ?? item.role ?? 'staff'}</Text>
               {item.baseSalary != null && (
-                <Text style={styles.salaryText}>${item.baseSalary}</Text>
+                <Text style={styles.salaryText}>{CURRENCY_SYMBOLS[item.salaryCurrency ?? bizCurrency] ?? ''}{item.baseSalary}</Text>
               )}
               {canManage && (
                 <View style={styles.rowActions}>
@@ -344,17 +348,29 @@ const StaffScreen = () => {
 
             {/* Salary */}
             <Text style={styles.section}>Compensation</Text>
-            <View style={styles.field}>
-              <Text style={styles.label}>Base Salary</Text>
-              <TextInput
-                style={styles.input}
-                value={form.baseSalary}
-                onChangeText={set('baseSalary')}
-                placeholder="e.g. 3000"
-                placeholderTextColor="#999"
-                keyboardType="decimal-pad"
-              />
+            <View style={[styles.field, { flexDirection: 'row', gap: 10 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Base Salary</Text>
+                <TextInput
+                  style={styles.input}
+                  value={form.baseSalary}
+                  onChangeText={set('baseSalary')}
+                  placeholder="e.g. 3000"
+                  placeholderTextColor="#999"
+                  keyboardType="decimal-pad"
+                />
+              </View>
+              <View style={{ width: 110 }}>
+                <Text style={styles.label}>Currency</Text>
+                <InlinePicker
+                  value={form.salaryCurrency || bizCurrency}
+                  options={Object.keys(CURRENCY_SYMBOLS).map(c => ({ id: c, name: c }))}
+                  onSelect={set('salaryCurrency')}
+                  allowNone={false}
+                />
+              </View>
             </View>
+            <Text style={styles.hint}>Which currency this salary is paid in — converted automatically for Finance Dashboard/Company Earning totals.</Text>
 
             {/* Work Hours — medical businesses only, matches web's isMedical gate */}
             {isMedicalBusiness && (
@@ -629,6 +645,7 @@ const styles = StyleSheet.create({
   section: { fontSize: 12, fontFamily: 'Outfit-SemiBold', color: colors.primary, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 16, marginBottom: 8 },
   field: { marginBottom: 12 },
   label: { fontSize: 14, fontFamily: 'Outfit-Medium', color: colors.defaultBlack, marginBottom: 6 },
+  hint: { fontSize: 11, fontFamily: 'Outfit-Regular', color: '#9ca3af', marginTop: -6, marginBottom: 12 },
   input: { borderWidth: 1.5, borderColor: '#D0D5DD', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Outfit-Regular', color: colors.defaultBlack, backgroundColor: '#fff' },
   selectBtn: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1.5, borderColor: '#D0D5DD', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#fff' },
   selectText: { fontSize: 14, fontFamily: 'Outfit-Regular', color: colors.defaultBlack },

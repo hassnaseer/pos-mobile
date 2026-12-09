@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, RefreshControl } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, PieChart } from 'react-native-chart-kit';
@@ -47,6 +47,8 @@ const useProjectsForReport = (startDate, endDate) =>
   });
 const useARAging = enabled => useQuery({ queryKey: ['ar-aging'], queryFn: async () => { const r = await apiClient.get('/admin/reports/ar-aging'); return r?.data ?? r ?? null; }, enabled });
 const useTaxSummary = (period, enabled) => useQuery({ queryKey: ['tax-summary', period], queryFn: async () => { const r = await apiClient.get(`/admin/reports/tax-summary?period=${period}`); return r?.data ?? r ?? null; }, enabled });
+const useExpenseReport = (period, enabled) => useQuery({ queryKey: ['expense-report', period], queryFn: async () => { const r = await apiClient.get(`/admin/reports/expenses?period=${period}`); return r?.data ?? r ?? null; }, enabled });
+const useClientInvoiceReport = enabled => useQuery({ queryKey: ['client-invoice-report'], queryFn: async () => { const r = await apiClient.get('/admin/reports/client-invoices'); return r?.data ?? r ?? null; }, enabled });
 
 export default function FinanceReportsScreen() {
   const { user } = useAuth();
@@ -56,18 +58,30 @@ export default function FinanceReportsScreen() {
   const canARAging = hasPerm('view_ar_aging');
   const canTaxSummary = hasPerm('view_tax_summary');
   const canMilestones = hasPerm('manage_milestones');
+  // Reuses the team-overview permission — no dedicated granular code for these yet (same as web).
+  const canExpenseReport = canTeamOverview;
+  const canClientInvoiceReport = canTeamOverview;
 
   const [tab, setTab] = useState(canTeamOverview ? 'overview' : canARAging ? 'ar-aging' : 'tax');
   const [dateMode, setDateMode] = useState('all');
   const [taxPeriod, setTaxPeriod] = useState('30d');
+  const [expensePeriod, setExpensePeriod] = useState('30d');
   const { startDate, endDate } = useMemo(() => getDateRange(dateMode), [dateMode]);
+  const PAGE_SIZE = 20;
+  const [expenseVisibleCount, setExpenseVisibleCount] = useState(PAGE_SIZE);
+  const [invoiceVisibleCount, setInvoiceVisibleCount] = useState(PAGE_SIZE);
 
   const { data: rawProjects = [], isLoading: projectsLoading, isFetching: projectsFetching, refetch: refetchProjects } = useProjectsForReport(startDate, endDate);
   const { data: arAging, isLoading: arLoading, isFetching: arFetching, refetch: refetchAr } = useARAging(canARAging && tab === 'ar-aging');
   const { data: taxSummary, isLoading: taxLoading, isFetching: taxFetching, refetch: refetchTax } = useTaxSummary(taxPeriod, canTaxSummary && tab === 'tax');
+  const { data: expenseReport, isLoading: expenseLoading, isFetching: expenseFetching, refetch: refetchExpense } = useExpenseReport(expensePeriod, canExpenseReport && tab === 'expenses');
+  const { data: clientInvoiceReport, isLoading: invoiceReportLoading, isFetching: invoiceReportFetching, refetch: refetchInvoiceReport } = useClientInvoiceReport(canClientInvoiceReport && tab === 'client-invoices');
 
   const projects = Array.isArray(rawProjects) ? rawProjects : (rawProjects?.data ?? []);
   const bizRate = 1;
+
+  useEffect(() => { setExpenseVisibleCount(PAGE_SIZE); }, [expensePeriod]);
+  useEffect(() => { setInvoiceVisibleCount(PAGE_SIZE); }, [startDate, endDate]);
 
   const monthsActive = p => {
     const start = new Date(p.startDate ?? p.createdAt);
@@ -95,13 +109,15 @@ export default function FinanceReportsScreen() {
     canTeamOverview && { key: 'overview', label: 'Team Overview' },
     canARAging && { key: 'ar-aging', label: 'AR Aging' },
     canTaxSummary && { key: 'tax', label: 'Tax Summary' },
+    canExpenseReport && { key: 'expenses', label: 'Expenses' },
+    canClientInvoiceReport && { key: 'client-invoices', label: 'Client Invoices' },
   ].filter(Boolean);
 
   return (
     <View style={styles.root}>
       <View style={styles.header}>
         <Text style={styles.heading}>Finance Reports</Text>
-        <Text style={styles.subHeading}>{[canTeamOverview && 'Team overview', canARAging && 'AR aging', canTaxSummary && 'tax summary'].filter(Boolean).join(', ')}</Text>
+        <Text style={styles.subHeading}>{[canTeamOverview && 'Team overview', canARAging && 'AR aging', canTaxSummary && 'tax summary', canExpenseReport && 'expenses', canClientInvoiceReport && 'client invoices'].filter(Boolean).join(', ')}</Text>
         {visibleTabs.length > 0 && (
           <View style={styles.tabRow}>
             {visibleTabs.map(t => (
@@ -277,12 +293,145 @@ export default function FinanceReportsScreen() {
           )}
         </View>
       )}
+
+      {tab === 'expenses' && canExpenseReport && (
+        <View style={{ flex: 1 }}>
+          <View style={styles.taxPeriodRow}>
+            {TAX_PERIODS.map(p => (
+              <TouchableOpacity key={p.value} style={[styles.periodBtn, expensePeriod === p.value && styles.periodBtnActive]} onPress={() => setExpensePeriod(p.value)}>
+                <Text style={[styles.periodText, expensePeriod === p.value && styles.periodTextActive]}>{p.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {expenseLoading ? <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} /> : !expenseReport ? (
+            <Text style={styles.empty}>Failed to load expense report.</Text>
+          ) : (
+            <ScrollView
+              contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}
+              refreshControl={<RefreshControl refreshing={expenseFetching} onRefresh={refetchExpense} tintColor={colors.primary} />}
+            >
+              <View style={[styles.kpiCard, { backgroundColor: '#eff6ff', alignSelf: 'flex-start' }]}>
+                <Text style={styles.kpiLabel}>Total Spent</Text>
+                <Text style={[styles.kpiValue, { color: '#1d4ed8' }]}>{fmt(expenseReport.totalAmount ?? 0)}</Text>
+              </View>
+              {(expenseReport.byCategory ?? []).length > 1 && (
+                <View style={styles.chartCard}>
+                  <Text style={styles.sectionTitle}>Spend by Category</Text>
+                  <PieChart
+                    data={expenseReport.byCategory.map((row, i) => ({ name: row.label, population: row.amount, color: PIE_COLORS[i % PIE_COLORS.length], legendFontColor: '#4b5563', legendFontSize: 11 }))}
+                    width={screenWidth - 64} height={200}
+                    chartConfig={{ color: () => '#000' }}
+                    accessor="population" backgroundColor="transparent" paddingLeft="8"
+                  />
+                </View>
+              )}
+              {(expenseReport.byMonth ?? []).length > 0 && (
+                <View style={styles.chartCard}>
+                  <Text style={styles.sectionTitle}>Spend Over Time</Text>
+                  <BarChart
+                    data={{ labels: expenseReport.byMonth.map(m => m.month.slice(5)), datasets: [{ data: expenseReport.byMonth.map(m => m.amount) }] }}
+                    width={screenWidth - 64} height={200} fromZero yAxisLabel="" yAxisSuffix=""
+                    chartConfig={{ backgroundGradientFrom: '#fff', backgroundGradientTo: '#fff', decimalPlaces: 0, color: () => '#6366f1', labelColor: () => '#6b7280', barPercentage: 0.6 }}
+                    style={{ borderRadius: 12, marginLeft: -16 }}
+                  />
+                </View>
+              )}
+              <Text style={styles.sectionTitle}>Expense Details</Text>
+              {(expenseReport.rows ?? []).length === 0 ? <Text style={styles.empty}>No expenses for this period.</Text> : (
+                <>
+                  {expenseReport.rows.slice(0, expenseVisibleCount).map(row => (
+                    <View key={row.id} style={styles.arRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.arProject} numberOfLines={1}>{row.title}</Text>
+                        <Text style={styles.arSub}>{row.category} · {String(row.expenseDate).split('T')[0]} · {row.createdBy}</Text>
+                      </View>
+                      <Text style={styles.arOutstanding}>{fmt(row.amount)}</Text>
+                    </View>
+                  ))}
+                  <Text style={styles.pageCount}>Showing {Math.min(expenseVisibleCount, expenseReport.rows.length)} of {expenseReport.rows.length}</Text>
+                  {expenseVisibleCount < expenseReport.rows.length && (
+                    <TouchableOpacity style={styles.loadMoreBtn} onPress={() => setExpenseVisibleCount(c => c + PAGE_SIZE)}>
+                      <Text style={styles.loadMoreText}>Load More</Text>
+                    </TouchableOpacity>
+                  )}
+                </>
+              )}
+            </ScrollView>
+          )}
+        </View>
+      )}
+
+      {tab === 'client-invoices' && canClientInvoiceReport && (
+        <View style={{ flex: 1 }}>
+          <View style={styles.periodRow}>
+            {DATE_MODES.map(m => (
+              <TouchableOpacity key={m.value} style={[styles.periodBtn, dateMode === m.value && styles.periodBtnActive]} onPress={() => setDateMode(m.value)}>
+                <Text style={[styles.periodText, dateMode === m.value && styles.periodTextActive]}>{m.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {invoiceReportLoading ? <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} /> : !clientInvoiceReport ? (
+            <Text style={styles.empty}>Failed to load client invoice report.</Text>
+          ) : (() => {
+            const allRows = clientInvoiceReport.rows ?? [];
+            const filteredRows = (startDate || endDate)
+              ? allRows.filter(r => {
+                  const d = String(r.issueDate).slice(0, 10);
+                  return (!startDate || d >= startDate) && (!endDate || d <= endDate);
+                })
+              : allRows;
+            const totalInvoiced = filteredRows.reduce((s, r) => s + (r.total ?? 0), 0);
+            const totalCollected = filteredRows.reduce((s, r) => s + (r.amountPaid ?? 0), 0);
+            const totalOutstanding = filteredRows.reduce((s, r) => s + (r.outstanding ?? 0), 0);
+
+            return (
+              <ScrollView
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                refreshControl={<RefreshControl refreshing={invoiceReportFetching} onRefresh={refetchInvoiceReport} tintColor={colors.primary} />}
+              >
+                <View style={styles.kpiGrid}>
+                  <View style={[styles.kpiCard, { backgroundColor: '#eff6ff' }]}><Text style={styles.kpiLabel}>Total Invoiced</Text><Text style={[styles.kpiValue, { color: '#1d4ed8' }]}>{fmt(totalInvoiced)}</Text></View>
+                  <View style={[styles.kpiCard, { backgroundColor: '#f0fdf4' }]}><Text style={styles.kpiLabel}>Total Collected</Text><Text style={[styles.kpiValue, { color: '#15803d' }]}>{fmt(totalCollected)}</Text></View>
+                  <View style={[styles.kpiCard, { backgroundColor: '#fffbeb' }]}><Text style={styles.kpiLabel}>Outstanding</Text><Text style={[styles.kpiValue, { color: '#b45309' }]}>{fmt(totalOutstanding)}</Text></View>
+                </View>
+                <Text style={styles.sectionTitle}>Invoice Details</Text>
+                {filteredRows.length === 0 ? <Text style={styles.empty}>No client invoices{(startDate || endDate) ? ' for the selected period' : ' yet'}.</Text> : (
+                  <>
+                    {filteredRows.slice(0, invoiceVisibleCount).map(row => (
+                      <View key={row.id} style={styles.arRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.arProject} numberOfLines={1}>{row.title} — {row.clientName}</Text>
+                          <Text style={styles.arSub}>{String(row.issueDate).split('T')[0]} · paid {fmt(row.amountPaid)} of {fmt(row.total)}</Text>
+                        </View>
+                        <View style={[styles.badge, { backgroundColor: row.cleared ? '#dcfce7' : '#fef9c3' }]}>
+                          <Text style={[styles.badgeText, { color: row.cleared ? '#15803d' : '#a16207' }]}>{row.cleared ? 'Cleared' : row.status}</Text>
+                        </View>
+                      </View>
+                    ))}
+                    <Text style={styles.pageCount}>Showing {Math.min(invoiceVisibleCount, filteredRows.length)} of {filteredRows.length}</Text>
+                    {invoiceVisibleCount < filteredRows.length && (
+                      <TouchableOpacity style={styles.loadMoreBtn} onPress={() => setInvoiceVisibleCount(c => c + PAGE_SIZE)}>
+                        <Text style={styles.loadMoreText}>Load More</Text>
+                      </TouchableOpacity>
+                    )}
+                  </>
+                )}
+              </ScrollView>
+            );
+          })()}
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#f9fafb' },
+  pageCount: { fontSize: 11, fontFamily: 'Outfit-Regular', color: '#9ca3af', textAlign: 'center', marginTop: 10 },
+  loadMoreBtn: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.primary },
+  loadMoreText: { fontSize: 12, fontFamily: 'Outfit-SemiBold', color: colors.primary },
   header: { padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#eee', gap: 8 },
   heading: { fontSize: 18, fontFamily: 'Outfit-Bold', color: '#111827' },
   subHeading: { fontSize: 12, fontFamily: 'Outfit-Regular', color: '#6b7280' },

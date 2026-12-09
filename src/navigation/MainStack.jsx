@@ -154,6 +154,7 @@ import SupplierBillsScreen   from '../screens/main/admin/Finance/SupplierBillsSc
 import ExpenseCategoriesScreen from '../screens/main/admin/Finance/ExpenseCategoriesScreen';
 import FinanceDashboardScreen from '../screens/main/admin/Finance/FinanceDashboardScreen';
 import FinanceReportsScreen from '../screens/main/admin/Finance/FinanceReportsScreen';
+import CompanyEarningReportScreen from '../screens/main/admin/Finance/CompanyEarningReportScreen';
 
 // Projects
 import ProjectsScreen       from '../screens/main/admin/Projects/ProjectsScreen';
@@ -343,6 +344,7 @@ const ADMIN_SCREENS = [
   { name: 'ExpenseCategories', component: ExpenseCategoriesScreen },
   { name: 'FinanceDashboard', component: FinanceDashboardScreen },
   { name: 'FinanceReports', component: FinanceReportsScreen },
+  { name: 'CompanyEarningReport', component: CompanyEarningReportScreen },
   { name: 'PaymentAccounts', component: PaymentAccountsScreen },
   { name: 'SupplierBills',   component: SupplierBillsScreen },
 
