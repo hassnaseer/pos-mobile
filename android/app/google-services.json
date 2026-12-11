@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:774003914526:android:dd492bcc40ea93334a7b0f",
+        "mobilesdk_app_id": "1:774003914526:android:7ac913bc84fce67d4a7b0f",
         "android_client_info": {
-          "package_name": "com.possystem.app"
+          "package_name": "com.vendixs.app"
         }
       },
       "oauth_client": [],

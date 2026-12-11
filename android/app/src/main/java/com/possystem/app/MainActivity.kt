@@ -1,4 +1,4 @@
-package com.possystem.app
+package com.vendixs.app
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

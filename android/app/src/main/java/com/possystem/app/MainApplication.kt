@@ -1,4 +1,4 @@
-package com.possystem.app
+package com.vendixs.app
 
 import android.app.Application
 import com.facebook.react.PackageList
